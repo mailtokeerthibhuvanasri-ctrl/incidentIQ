@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopEasy Help</title><style>
+body{margin:0;min-height:100vh;font:17px "Segoe UI",sans-serif;background:linear-gradient(135deg,#ecfeff,#ccfbf1,#fef9c3);color:#134e4a}
+main{max-width:600px;margin:auto;padding:24px}h1{font-size:2.3rem}
+textarea{width:100%;box-sizing:border-box;border:2px solid #14b8a6;border-radius:16px;padding:14px;font:inherit}
+button{border:0;border-radius:999px;padding:12px 24px;margin:6px 4px 6px 0;background:linear-gradient(90deg,#0d9488,#0284c7);color:#fff;font:600 16px "Segoe UI";cursor:pointer}
+#out{background:#fff;border-radius:16px;padding:18px;box-shadow:0 10px 30px #0d948833;white-space:pre-wrap}#out:empty{display:none}
+</style></head><body><main><h1>ShopEasy Help</h1><p>Tell Recall AI what went wrong. Please don't include card numbers or passwords.</p>
+<div><button class="q">My payment failed at checkout</button><button class="q">I cannot log in to my account</button></div>
+<textarea id="t" rows="3" maxlength="600" aria-label="Your problem"></textarea><button id="go">Get help</button><p id="out" role="status"></p></main>
+<script>
+const $ = id => document.getElementById(id);
+let timer;
+document.querySelectorAll(".q").forEach(b => b.onclick = () => $("t").value = b.textContent);
+$("go").onclick = async () => {
+  clearInterval(timer);
+  $("go").disabled = true;
+  $("out").textContent = "Recall AI is checking...";
+  try {
+    const r = await fetch("/help", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("t").value})});
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    $("out").textContent = d.reply;
+    if (d.ticket) timer = setInterval(async () => {
+      const s = await (await fetch("/help/" + d.ticket)).json();
+      if (s.status === "solved") { clearInterval(timer); $("out").textContent = "Solved: " + s.reply; }
+    }, 5000);
+  } catch { $("out").textContent = "Please describe your problem in at least 10 characters, then try again."; }
+  $("go").disabled = false;
+};
+</script></body></html>

@@ -1,0 +1,241 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IncidentIQ: your on-call memory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--navy:#0a1230;--deep:#13245e;--blue:#2b50ff;--sky:#7cc4ff;--sun:#ffd23f;--amber:#ffb703;--ink:#eef3ff;--mute:#a9b8e6;--ok:#5ef0b0;--bad:#ff7a8a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:15px/1.5 Nunito,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh;
+background:radial-gradient(700px 420px at 92% -5%,#ffd23f40,transparent 65%),radial-gradient(600px 500px at -5% 105%,#2b50ff70,transparent 60%),linear-gradient(160deg,var(--navy),var(--deep) 60%,#1a3585)}
+h1,h2,h3{font-family:Sora,"Segoe UI",sans-serif;margin:.2em 0 .4em}
+input,textarea{width:100%;padding:12px 14px;margin:6px 0;border-radius:14px;border:1.5px solid #7cc4ff55;background:#0a123099;color:inherit;font:inherit}
+input:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button{border:0;border-radius:14px;padding:11px 18px;margin:3px;cursor:pointer;font:700 15px Nunito,sans-serif;color:#fff;background:linear-gradient(90deg,var(--blue),#4f7bff)}
+button.sun,a.sun{background:linear-gradient(90deg,var(--sun),var(--amber));color:#14214d}
+button.ghost{background:#ffffff14;border:1px solid #ffffff30}button:disabled{opacity:.5}
+a.sun{display:inline-block;padding:11px 18px;border-radius:14px;font-weight:700;text-decoration:none}
+.box{background:#ffffff12;border:1px solid #ffffff24;border-radius:18px;padding:16px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;backdrop-filter:blur(6px)}
+.warn{border-left:6px solid var(--bad)}.good{border-left:6px solid var(--ok)}.me{margin-left:18%;background:#2b50ff66;border-color:#7cc4ff66}
+.chip{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:700;font-size:13px;margin-right:8px}
+.chip.good{background:#5ef0b033;color:var(--ok)}.chip.bad{background:#ff7a8a33;color:var(--bad)}
+#auth{min-height:100vh;display:grid;grid-template-columns:1.15fr 1fr}
+.hero{padding:9vh 7vw;display:flex;flex-direction:column;justify-content:center}
+.hero h1{font-size:clamp(2.2rem,5vw,3.8rem);line-height:1.05;font-weight:800}.hero h1 span{color:var(--sun)}
+.hero p{color:var(--mute);max-width:46ch;font-size:1.05rem}
+.steps{display:grid;gap:10px;margin-top:22px;max-width:46ch}.steps div{padding:10px 14px;border-radius:14px;background:#ffffff10;border-left:4px solid var(--sun)}
+.form{margin:auto;width:min(420px,92%);padding:26px}.form h2{font-size:1.5rem}
+.sep{text-align:center;color:var(--mute);margin:10px 0 4px}
+#app{display:flex;height:100vh}
+nav{width:230px;background:#050b22b0;padding:18px 12px;display:flex;flex-direction:column;gap:4px;border-right:1px solid #ffffff1a}
+.brand{font:800 1.4rem Sora,sans-serif;padding:4px 10px 14px}.brand i{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--sun);margin-right:8px;box-shadow:0 0 0 4px #ffd23f40}
+nav button,nav a{text-align:left;margin:0;background:transparent;color:var(--ink);padding:10px 12px;border-radius:12px;text-decoration:none;font:600 15px Nunito,sans-serif}
+nav button:hover,nav a:hover{background:#ffffff14}nav button.on{background:linear-gradient(90deg,#ffd23f2e,transparent);color:var(--sun);box-shadow:inset 3px 0 var(--sun)}
+nav .sp{flex:1}
+main{flex:1;display:flex;flex-direction:column;min-width:0;padding:20px 26px}.page{flex:1;overflow-y:auto;min-height:0;padding-right:6px}
+.tag{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.tag button{background:#ffd23f22;color:var(--sun);border:1px solid #ffd23f55;font-weight:600;font-size:13px}
+#ask{display:flex;gap:8px;align-items:flex-end;margin-top:8px}#ask textarea{flex:1;margin:0}
+.mail{color:var(--sun);font-weight:700;text-decoration:none;display:inline-block;margin-top:6px}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.kpi div{padding:14px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff24}
+.kpi b{display:block;font:800 2rem Sora,sans-serif;color:var(--sun)}.kpi span{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.ch{background:#ffffff10;border:1px solid #ffffff22;border-radius:18px;padding:12px;height:270px}.ch h3{font-size:.95rem;margin:0 0 6px;color:var(--sky)}.ch div{height:218px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick button{padding:16px;font-size:16px}
+.pick .w{background:linear-gradient(90deg,#16a974,#5ef0b0);color:#05261a}.pick .f{background:linear-gradient(90deg,#e0435a,#ff7a8a);color:#2b0610}
+#status{min-height:1.4em;color:var(--sun);margin:4px 0}
+@media(max-width:900px){#auth{grid-template-columns:1fr}.hero{padding:6vh 6vw 0}.grid{grid-template-columns:1fr 1fr}.kpi{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){#app{flex-direction:column}nav{width:auto;flex-direction:row;overflow-x:auto}.grid{grid-template-columns:1fr}.me{margin-left:0}}
+@media(prefers-reduced-motion:no-preference){.box{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+#api{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px;font-size:12px;color:var(--mute)}#api span{padding:3px 10px;border-radius:99px;background:#ffffff14}
+#api span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}#api .up::before{background:var(--ok)}#api .dn::before{background:var(--bad)}
+.stars button{font-size:24px;padding:4px 10px}#pred{margin-top:12px}#pred .box{border-left:6px solid var(--sun)}
+</style></head><body>
+
+<div id="auth" hidden>
+<section class="hero"><h1>Your team's <span>incident memory</span>, always on call.</h1>
+<p>IncidentIQ remembers every outage, the fix that worked, and the fixes that failed, then hands the answer to whoever is on call at 2 AM.</p>
+<div class="steps"><div>Ask about an alert and get the proven fix, runbook and a Do not try list.</div><div>Mark a fix as worked or failed and the next answer gets smarter.</div><div>Use the same memory in your Band war room.</div></div></section>
+<form class="box form"><h2>Welcome</h2>
+<input id="name" type="text" inputmode="email" autocomplete="username" placeholder="Email or username (3 to 30 characters)" required minlength="3" maxlength="30">
+<input id="pass" type="password" autocomplete="current-password" placeholder="Password (8+ characters)" required minlength="8">
+<button value="login" class="sun">Sign in</button><button value="register">Create account</button>
+<p id="err" style="color:var(--bad);margin:6px 0"></p>
+<p class="sep">Using the Band war room?</p><button type="button" class="ghost bandgo" style="width:100%">Sign in to Band</button></form>
+</div>
+
+<div id="app" hidden>
+<nav><div class="brand"><i></i>IncidentIQ</div>
+<button data-p="agent">Agent</button><button data-p="guard">Deploy Guard</button><button data-p="handover">Shift handover</button><button data-p="history">My history</button><button data-p="teach">Teach</button><button data-p="scores">Scoreboard</button><button data-p="feedback">Feedback</button>
+<button class="bandgo">Open Band</button><span class="sp"></span><button id="out" class="ghost">Sign out</button></nav>
+<main>
+<div class="page" id="agent"><div class="box"><h2>On-call, 2 AM?</h2>Paste an alert or ask about a past incident.<div class="tag"><button class="ex">payments-api returning 503, connection slots reserved</button><button class="ex">search-api OOMKilled every 20 minutes</button><button class="ex">Have we seen Redis session problems before?</button></div></div></div>
+<div class="page" id="guard" hidden><h2>Deploy Guard</h2><div class="box">Stop the next outage before it ships. Describe your change and memory checks it against past incidents.</div>
+<textarea id="change" rows="3" placeholder="e.g. Raising payments-api replicas from 4 to 12 tonight"></textarea><button id="check" class="sun">Check risk</button><div id="risk" style="white-space:pre-wrap"></div></div>
+<div class="page" id="handover" hidden><h2>Shift handover</h2><div class="box">One click briefs the next on-call engineer from everything the team remembers.</div>
+<button id="brief" class="sun">Write handover</button><div id="note" style="white-space:pre-wrap"></div></div>
+<div class="page" id="history" hidden><h2>My history</h2><input id="filter" placeholder="Filter your past questions"><div id="past"></div></div>
+<div class="page" id="teach" hidden><h2>Teach the agent</h2>
+<textarea id="alert" rows="2" placeholder="What was the incident?"></textarea><input id="fix" placeholder="What fix was tried?">
+<p>Did the fix work?</p><div class="pick"><button class="w" id="yes">Worked</button><button class="f" id="no">Failed</button></div>
+<div id="log"></div>
+<h3 style="margin-top:22px">Or paste a post-mortem</h3><textarea id="pm" rows="5" placeholder="INC-106: login-api 500s after cert expiry. Fix: renew cert, restart ingress."></textarea><button id="learn" class="sun">Remember this</button></div>
+<div class="page" id="scores" hidden><h2>Fix scoreboard</h2><div class="kpi" id="kpi"></div>
+<div class="grid">
+<div class="ch"><h3>Outcomes: worked vs failed</h3><div><canvas id="c1"></canvas></div></div>
+<div class="ch"><h3>Win rate per fix (%)</h3><div><canvas id="c2"></canvas></div></div>
+<div class="ch"><h3>Scatter: tries vs wins</h3><div><canvas id="c3"></canvas></div></div>
+<div class="ch"><h3>Wins and losses per fix</h3><div><canvas id="c4"></canvas></div></div>
+<div class="ch"><h3>Memory mix</h3><div><canvas id="c5"></canvas></div></div>
+<div class="ch"><h3>Your questions over time</h3><div><canvas id="c6"></canvas></div></div>
+</div><div id="pred"></div><div id="fixes"></div></div>
+<div class="page" id="feedback" hidden><h2>Feedback</h2><div class="box">How is IncidentIQ working for you?<div class="stars" id="stars"></div><textarea id="fmsg" rows="3" placeholder="What worked, what should we fix?"></textarea><button id="fsend" class="sun">Send feedback</button></div><div id="flist"></div></div>
+<p id="status" role="status"></p>
+<form id="ask"><textarea id="prompt" rows="2" placeholder="e.g. payments-api returning 503" required minlength="5"></textarea><button id="send" class="sun">Ask agent</button></form>
+<div id="api"></div></main></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (t, x, c) => Object.assign(document.createElement(t), {textContent: x || "", className: c || ""});
+async function api(url, body) {
+  const r = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : r.status === 422 ? "Please enter a bit more detail." : "Request failed. Check the terminal.");
+  return d;
+}
+function card(d, q) {
+  const p = d.plan || {}, box = el("div", "", "box");
+  const head = p.matched?.length ? "Seen before: " + p.matched.join(", ") : "No confirmed match in memory";
+  const parts = [head, p.root_cause || d.generic];
+  box.append(el("b", head), el("p", p.root_cause || d.generic));
+  if (p.steps?.length) { const s = p.steps.map((x, i) => `${i + 1}. ${x}`).join("\n"); parts.push(s); box.append(el("p", s)); }
+  if (p.runbook) { parts.push("Runbook: " + p.runbook); box.append(el("p", "Runbook: " + p.runbook)); }
+  if (p.avoid?.length) { const a = "Do not try:\n" + p.avoid.join("\n"); parts.push(a); box.append(el("p", a, "box warn")); }
+  if (d.evidence.length) { const x = el("details"); x.append(el("summary", "Memories used"), el("p", d.evidence.join("\n\n"))); box.append(x); }
+  const m = el("a", "Email this plan", "mail");
+  m.href = "mailto:?subject=" + encodeURIComponent("Incident plan: " + (q || "")) + "&body=" + encodeURIComponent(parts.join("\n\n"));
+  box.append(m);
+  return box;
+}
+let past = [];
+function showPast() {
+  const q = $("filter").value.toLowerCase();
+  $("past").replaceChildren(...past.filter(h => h.question.toLowerCase().includes(q)).map(h => {
+    const x = el("details", "", "box"); x.append(el("summary", `${h.at} UTC: ${h.question}`), card(h.answer, h.question)); return x;
+  }));
+}
+let seen = null;
+async function ask(btn, out, url, body) {
+  $(btn).disabled = true; $(out).replaceChildren(el("div", "Searching memory...", "box"));
+  try { $(out).replaceChildren(el("div", (await api(url, body)).text, "box")); }
+  catch (x) { $(out).replaceChildren(el("div", x.message, "box warn")); }
+  $(btn).disabled = false;
+}
+$("check").onclick = () => ask("check", "risk", "/guard", {text: $("change").value});
+$("brief").onclick = () => ask("brief", "note", "/handover");
+const cs = {}, C = {sun: "#ffd23f", blue: "#2b50ff", sky: "#7cc4ff", amber: "#ffb703", ok: "#5ef0b0", bad: "#ff7a8a"};
+function mk(id, type, data, opt = {}) {
+  cs[id]?.destroy();
+  const axes = ["doughnut", "polarArea"].includes(type) ? {} : {scales: {x: {grid: {color: "#ffffff14"}, ...(opt.x || {})}, y: {grid: {color: "#ffffff14"}, beginAtZero: true, ...(opt.y || {})}}};
+  cs[id] = new Chart($(id), {type, data, options: {maintainAspectRatio: false, ...axes, ...(opt.o || {}),
+    plugins: {legend: {display: opt.legend !== false && !["bar", "line", "scatter"].includes(type) || !!opt.legend, labels: {color: "#eef3ff"}}, ...(opt.plugins || {})}}});
+}
+async function scores() {
+  if (typeof Chart === "undefined") { $("status").textContent = "Charts need internet (Chart.js did not load)."; return; }
+  const [a, c] = await Promise.allSettled([api("/dashboard"), api("/history")]);
+  if (a.status !== "fulfilled") throw a.reason;
+  const d = a.value, s = d.stats, fx = d.fixes || [], hist = c.value || [];
+  Chart.defaults.color = "#a9b8e6"; Chart.defaults.font.family = "Nunito";
+  $("kpi").replaceChildren(...[["alerts", s.alerts], ["worked", s.worked], ["failed", s.failed], ["post-mortems", s.lessons]].map(([k, v]) => { const b = el("div"); b.append(el("b", v), el("span", k)); return b; }));
+  const nm = fx.map(f => f.fix.length > 20 ? f.fix.slice(0, 20) + "…" : f.fix);
+  mk("c1", "doughnut", {labels: ["Worked", "Failed"], datasets: [{data: [s.worked, s.failed], backgroundColor: [C.sun, C.blue], borderWidth: 0}]});
+  mk("c2", "bar", {labels: nm, datasets: [{data: fx.map(f => f.tries ? Math.round(100 * f.wins / f.tries) : 0), backgroundColor: C.sun, borderRadius: 8}]}, {y: {max: 100}});
+  mk("c3", "scatter", {datasets: [{label: "fixes", data: fx.map(f => ({x: f.tries, y: f.wins})), backgroundColor: C.sky, pointRadius: 8, pointHoverRadius: 11}]},
+    {x: {title: {display: true, text: "tries", color: "#a9b8e6"}}, y: {title: {display: true, text: "wins", color: "#a9b8e6"}}, plugins: {tooltip: {callbacks: {label: c => `${fx[c.dataIndex].fix}: ${c.raw.y} of ${c.raw.x}`}}}});
+  mk("c4", "bar", {labels: nm, datasets: [{label: "Worked", data: fx.map(f => f.wins), backgroundColor: C.sun}, {label: "Failed", data: fx.map(f => f.tries - f.wins), backgroundColor: C.blue}]},
+    {legend: true, o: {indexAxis: "y"}, x: {stacked: true}, y: {stacked: true}});
+  mk("c5", "polarArea", {labels: ["Alerts", "Post-mortems", "Worked", "Failed"], datasets: [{data: [s.alerts, s.lessons, s.worked, s.failed], backgroundColor: [C.blue + "cc", C.sun + "cc", C.ok + "cc", C.bad + "cc"], borderWidth: 0}]},
+    {o: {scales: {r: {grid: {color: "#ffffff22"}, ticks: {display: false}}}}});
+  const days = {}; [...hist].reverse().forEach(h => { const k = h.at.slice(0, 10); days[k] = (days[k] || 0) + 1; });
+  let t = 0; const ks = Object.keys(days);
+  mk("c6", "line", {labels: ks, datasets: [{label: "Questions", data: ks.map(k => t += days[k]), borderColor: C.sun, backgroundColor: "#ffd23f33", fill: true, tension: .35, pointBackgroundColor: C.sky}]});
+  predict(fx, hist);
+  $("fixes").replaceChildren(...fx.map(f => el("div", `${f.fix}: worked ${f.wins} of ${f.tries}`, "box " + (f.wins * 2 >= f.tries ? "good" : "warn"))));
+}
+async function page(name) {
+  document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== name);
+  document.querySelectorAll("nav [data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === name));
+  $("ask").hidden = name !== "agent"; $("status").textContent = "";
+  try {
+    if (name === "history") { past = await api("/history"); showPast(); }
+    if (name === "scores") await scores();
+    if (name === "feedback") feedbacks();
+  } catch (x) { $("status").textContent = x.message; }
+}
+async function boot() {
+  try { await api("/me"); } catch { $("auth").hidden = false; return; }
+  $("auth").hidden = true; $("app").hidden = false; page("agent");
+  health(); setInterval(health, 15000);
+}
+document.querySelector("#auth form").onsubmit = async e => {
+  e.preventDefault();
+  try { await api("/" + e.submitter.value, {name: $("name").value.trim(), password: $("pass").value}); location.reload(); }
+  catch (x) { $("err").textContent = x.message; }
+};
+document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => page(b.dataset.p));
+document.querySelectorAll(".bandgo").forEach(b => b.onclick = async () => window.open((await api("/config")).band_url, "_blank", "noopener"));
+document.querySelectorAll(".ex").forEach(b => b.onclick = () => { $("prompt").value = b.textContent; $("prompt").focus(); });
+$("filter").oninput = showPast;
+$("out").onclick = async () => { await api("/logout", {}); location.reload(); };
+$("ask").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("prompt").value;
+  $("agent").append(el("div", text, "box me")); $("prompt").value = ""; $("send").disabled = true;
+  const wait = el("div", "Searching memory...", "box"); $("agent").append(wait); wait.scrollIntoView();
+  try { const c = card(await api("/diagnose", {text}), text); wait.replaceWith(c); c.scrollIntoView({behavior: "smooth"}); }
+  catch (x) { wait.textContent = x.message; }
+  $("send").disabled = false;
+};
+async function save(url, body) {
+  $("status").textContent = "Saving...";
+  try { await api(url, body); $("status").textContent = "Remembered."; return true; }
+  catch (x) { $("status").textContent = x.message; return false; }
+}
+async function outcome(worked) {
+  const text = $("alert").value, fix = $("fix").value;
+  if (!(await save("/outcome", {text, fix, worked}))) return;
+  const row = el("div", "", "box " + (worked ? "good" : "warn"));
+  row.append(el("span", worked ? "Worked" : "Failed", "chip " + (worked ? "good" : "bad")), document.createTextNode(`${fix}  (${text})`));
+  $("log").prepend(row); $("fix").value = "";
+}
+$("yes").onclick = () => outcome(true); $("no").onclick = () => outcome(false);
+$("learn").onclick = () => save("/learn", {text: $("pm").value});
+function predict(fx, hist) {
+  const svc = {};
+  hist.forEach(h => (h.question.match(/[a-z][a-z0-9]*(?:-[a-z0-9]+)+/gi) || []).forEach(s => { s = s.toLowerCase(); svc[s] = (svc[s] || 0) + 1; }));
+  const top = Object.entries(svc).sort((a, b) => b[1] - a[1]).slice(0, 3), rate = f => f.wins / f.tries;
+  const tried = fx.filter(f => f.tries), best = [...tried].sort((a, b) => rate(b) - rate(a) || b.tries - a.tries)[0], bad = tried.filter(f => !f.wins);
+  const box = el("div", "", "box"), L = [];
+  if (top.length) L.push(`Likely next incident: ${top[0][0]} (asked ${top[0][1]}x). Also watch: ${top.slice(1).map(t => t[0]).join(", ") || "no other service yet"}.`);
+  if (best) L.push(`Try first: ${best.fix} (worked ${best.wins} of ${best.tries}).`);
+  if (bad.length) L.push(`Avoid: ${bad.map(f => f.fix).join("; ")} (never worked).`);
+  if (!L.length) L.push("Ask a few alerts and report outcomes to unlock predictions.");
+  box.append(el("h3", "Predictions from your history"), el("p", L.join("\n")));
+  if (top.length) { const b = el("button", "Ask agent for a prevention plan", "sun"); b.onclick = () => { page("agent"); $("prompt").value = `We keep seeing incidents on ${top.map(t => t[0]).join(", ")}. Based on past incidents, what should we do to prevent them and which fix should we try first?`; $("ask").requestSubmit(); }; box.append(b); }
+  $("pred").replaceChildren(box);
+}
+let rating = 0;
+$("stars").replaceChildren(...[1, 2, 3, 4, 5].map(n => { const b = el("button", "★", "ghost"); b.type = "button"; b.onclick = () => { rating = n; [...$("stars").children].forEach((x, i) => x.style.color = i < n ? "#ffd23f" : ""); }; return b; }));
+async function feedbacks() {
+  try { const r = await api("/feedback"); $("flist").replaceChildren(...r.map(f => { const b = el("div", "", "box"); b.append(el("b", "★".repeat(f.rating) + "  " + f.name), el("p", f.message)); return b; })); }
+  catch { $("flist").textContent = "Feedback API missing: install the v6 backend files."; }
+}
+$("fsend").onclick = async () => {
+  if (!rating) { $("status").textContent = "Pick a star rating first."; return; }
+  if (await save("/feedback", {rating, message: $("fmsg").value})) { $("fmsg").value = ""; feedbacks(); }
+};
+async function health() {
+  const t = [["Auth", "/me"], ["Memory", "/dashboard"], ["Feedback", "/feedback"]];
+  const r = await Promise.all(t.map(async ([n, u]) => { try { return [n, (await fetch(u)).ok]; } catch { return [n, false]; } }));
+  $("api").replaceChildren(el("span", "Backend API"), ...r.map(([n, ok]) => el("span", n + (ok ? " connected" : " missing"), ok ? "up" : "dn")));
+}
+boot();
+</script></body></html>

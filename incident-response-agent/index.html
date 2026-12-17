@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall - Incident Memory</title><style>
+:root{color-scheme:dark}
+body{margin:0;font:16px "Segoe UI",system-ui,sans-serif;color:#e8ecff;background:radial-gradient(circle at 15% 0,#2b2470,#0b0f24 55%) fixed}
+main{max-width:960px;margin:auto;padding:24px}
+h1{font-size:2.6rem;margin:24px 0 8px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd,#f9a8d4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:16px;padding:20px;margin:16px 0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.row .card{margin:0}
+textarea,input{width:100%;box-sizing:border-box;background:#0006;color:inherit;border:1px solid #ffffff33;border-radius:10px;padding:12px;font:inherit;margin:6px 0}
+button,a.btn{display:inline-block;border:0;border-radius:10px;padding:11px 18px;font:600 15px inherit;color:#0b0f24;background:linear-gradient(90deg,#7dd3fc,#c4b5fd);cursor:pointer;text-decoration:none;margin:4px 6px 4px 0}
+button:disabled{opacity:.5}
+.avoid{border-color:#fb7185;background:#fb71851a}.good{border-color:#34d399;background:#34d3991a}
+#status{position:sticky;bottom:8px;color:#7dd3fc}
+li{margin:6px 0}
+</style></head><body><main>
+<h1>Recall: your on-call memory</h1>
+<p>It remembers every incident, what fixed it, and what made it worse.</p>
+<a class="btn" id="band" target="_blank" rel="noopener">Open Band war room</a>
+<div class="row">
+ <div class="card"><b>1. Remember</b><br>Post-mortems and outcomes are retained in Hindsight.</div>
+ <div class="card"><b>2. Recall</b><br>A new alert pulls up similar past incidents.</div>
+ <div class="card"><b>3. Improve</b><br>Failed fixes become warnings for next time.</div>
+</div>
+
+<section class="card"><h2>New alert</h2>
+<textarea id="alert" rows="2">payments-api returning 503, connection slots reserved</textarea>
+<button id="go">Ask memory</button>
+<div id="result" hidden>
+ <p id="matched"></p>
+ <div class="card good"><b>Likely cause</b><div id="cause"></div><ol id="steps"></ol><div id="runbook"></div></div>
+ <div class="card avoid"><b>Do not try (failed before)</b><ul id="avoid"></ul></div>
+ <details><summary>Past memories used</summary><ul id="evidence"></ul></details>
+ <details><summary>What you get without memory</summary><p id="generic"></p></details>
+ <input id="fix" placeholder="What fix did you try?">
+ <button id="yes">It worked</button><button id="no">It failed</button>
+</div></section>
+
+<section class="card"><h2>Learn from a post-mortem</h2>
+<textarea id="pm" rows="4" placeholder="Service, symptom, root cause, fix, runbook, what did not work"></textarea>
+<button id="learn">Remember this</button></section>
+
+<section class="card"><h2>Search past incidents</h2>
+<input id="q" placeholder="e.g. database connection problems">
+<button id="find">Search memory</button><ul id="found"></ul></section>
+<p id="status" role="status"></p>
+</main><script>
+const $ = id => document.getElementById(id);
+const list = (id, items) => $(id).replaceChildren(...(items && items.length ? items : ["Nothing recorded"]).map(t => Object.assign(document.createElement("li"), {textContent: t})));
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status === 422 ? "Please enter a bit more detail." : "Request failed. Check the terminal.");
+  return r.json();
+}
+function on(id, work) {
+  $(id).onclick = async () => {
+    const all = document.querySelectorAll("button");
+    all.forEach(b => b.disabled = true);
+    $("status").textContent = "Working with memory...";
+    try { $("status").textContent = await work(); }
+    catch (e) { $("status").textContent = e.message; }
+    all.forEach(b => b.disabled = false);
+  };
+}
+let asked = "";
+on("go", async () => {
+  $("result").hidden = true;
+  const text = $("alert").value;
+  const d = await post("/diagnose", {text}), p = d.plan || {};
+  asked = text;
+  $("matched").textContent = p.matched?.length ? "Seen before: " + p.matched.join(", ") : "No confirmed match in memory.";
+  $("cause").textContent = p.root_cause || "Unknown. Follow standard triage.";
+  list("steps", p.steps); list("avoid", p.avoid); list("evidence", d.evidence);
+  $("runbook").textContent = p.runbook ? "Runbook: " + p.runbook : "";
+  $("generic").textContent = d.generic;
+  $("result").hidden = false;
+  return "Done.";
+});
+for (const [id, worked] of [["yes", true], ["no", false]]) on(id, async () => {
+  await post("/outcome", {text: asked, fix: $("fix").value, worked});
+  $("fix").value = "";
+  return "Outcome remembered. Wait a minute, then ask again.";
+});
+on("learn", async () => { await post("/learn", {text: $("pm").value}); $("pm").value = ""; return "Post-mortem remembered."; });
+on("find", async () => { list("found", (await post("/search", {text: $("q").value})).memories); return "Done."; });
+fetch("/config").then(r => r.json()).then(c => $("band").href = c.band_url);
+</script></body></html>

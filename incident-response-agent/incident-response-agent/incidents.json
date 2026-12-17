@@ -1,0 +1,47 @@
+[
+ {
+  "id": "INC-101",
+  "service": "payments-api",
+  "symptom": "HTTP 503s, 'remaining connection slots are reserved'",
+  "root_cause": "Postgres connection pool exhausted after deploy leaked connections",
+  "fix": "Roll back deploy, restart pods",
+  "runbook": "RB-DB-03",
+  "did_not_work": "Scaling pods made it worse"
+ },
+ {
+  "id": "INC-102",
+  "service": "checkout",
+  "symptom": "p99 latency 8s, Redis timeouts",
+  "root_cause": "Hot key after flash sale",
+  "fix": "Add local cache and split the key",
+  "runbook": "RB-CACHE-01",
+  "did_not_work": "Restarting Redis"
+ },
+ {
+  "id": "INC-103",
+  "service": "auth-service",
+  "symptom": "All logins 401, 'token signature invalid'",
+  "root_cause": "Signing key rotated but pods held old key",
+  "fix": "Rolling restart of auth pods",
+  "runbook": "RB-AUTH-02",
+  "did_not_work": "Clearing user sessions"
+ },
+ {
+  "id": "INC-104",
+  "service": "orders-worker",
+  "symptom": "Kafka consumer lag above 500k",
+  "root_cause": "Poison message causing retry loop",
+  "fix": "Move message to dead-letter queue, resume",
+  "runbook": "RB-MQ-04",
+  "did_not_work": "Adding consumers"
+ },
+ {
+  "id": "INC-105",
+  "service": "api-gateway",
+  "symptom": "TLS handshake errors, 'certificate has expired'",
+  "root_cause": "Auto-renewal job silently failed",
+  "fix": "Renew certificate, reload gateway, alert on expiry",
+  "runbook": "RB-TLS-01",
+  "did_not_work": "Restart without renewal"
+ }
+]
